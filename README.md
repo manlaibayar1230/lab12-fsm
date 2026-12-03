@@ -63,3 +63,33 @@ stateDiagram-v2
 Харин тест бүр зөвхөн нэг богино бэлтгэл + нэг event-ийг, зөвхөн бидний assert хийсэн талбаруудаар шалгадаг тул
 assert хийгээгүй талбар (жишээ нь `hasCoin`) буруу үлдэх, эсвэл хэд хэдэн шилжилт дараалсны дараа инвариант зөрчигдөх
 тохиолдлыг баталж чадахгүй — шилжилтийн 100% хамралт нь "алдаагүй" гэсэн үг биш.
+
+## Хэсэг C: Мини bounded model checker
+
+Checker: `src/test/java/mn/edu/must/sqat/ExplorerTest.java` (JUnit тест). 4 event
+(`insertCoin, ejectCoin, turnCrank, refill(2)`), эхний бохь `{0, 1, 3}`, гүн 0→5 хүртэл өсгөж (iterative deepening)
+бүх дарааллыг гүйцэтгээд эцсийн төлөвт I1–I3-ыг шалгана. Зөрчил олдсон ч хайлтыг зогсоохгүй, эхнийхийг
+(= хамгийн богино) хадгална, төгсгөлд нь `assert зөрчлийн_тоо == 0`.
+
+`mvn test -Dtest=ExplorerTest 2>&1 | tee results/checker-bug.txt` гаралтаас:
+
+```
+=== Bounded model checker (depth 0..5, starts {0,1,3}, 4 events) ===
+Executions checked (incl. empty sequence): 4095
+Non-empty sequences checked:               4092
+Sequences violating an invariant:          196
+Shortest counterexample: start gumballs=1, depth=2, sequence=[insertCoin, turnCrank], violated=[I3 (hasCoin <=> READY)], final state=SOLD_OUT hasCoin=true gumballs=0
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0
+BUILD FAILURE
+```
+
+- Нийт шалгасан: **4095** гүйцэтгэл (1365 дараалал × 3 эхлэл; хоосон дарааллыг тооцохгүй бол 4092).
+- Зөрчилтэй дараалал: **196**.
+- **Хамгийн богино сөрөг жишээ:** `new GumballMachine(1)` → `insertCoin, turnCrank` → төлөв `SOLD_OUT`, гэтэл
+  `hasCoin == true` → **I3 зөрчигдөв**.
+
+**Хэсэг B яагаад алдсан бэ?** Яг энэ дараалал Хэсэг B-д `t08_ready_turnCrankLastOne_goesToSoldOut` тестээр
+гүйцэтгэгдсэн (READY, 1 бохь → turnCrank → SOLD_OUT). Гэвч тэр тест зөвхөн очих төлөв, буцаах утга, үлдэгдэл ба
+dispensed-ийг assert хийсэн бөгөөд `hasCoin`-ийг шалгаагүй тул ногоон гарсан. Шилжилтийн хамралт нь "энэ мөрийг
+ажиллуулсан"-ыг л баталдаг, ажиллуулсны дараах БҮХ төлвийн хувьсагч зөв эсэхийг биш; харин checker нь инвариантыг
+assert-ийн сонголтоос үл хамааран ямар ч дарааллын дараа бүхэлд нь шалгадаг тул шууд барьсан.
